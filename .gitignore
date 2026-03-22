@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+**/node_modules/
+frontend/dist/
+train_run.log
+*.keras
+*.h5
