@@ -71,7 +71,11 @@ def startup():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_path": str(config.MODEL_PATH)}
+    return {
+        "status": "ok",
+        "model_path": str(config.MODEL_PATH),
+        "cancer_probability_threshold": config.cancer_probability_threshold(),
+    }
 
 
 @app.post("/predict")

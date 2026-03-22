@@ -81,13 +81,16 @@ def main() -> int:
     images_dir = (args.images_dir or (repo / "data" / "images")).resolve()
 
     if args.pool:
+        # Dedupe by (class, filename): same image copied into train/valid/test must
+        # count once, or the same patient leak appears in every split.
         items: list[tuple[Path, str]] = []
-        seen: set[Path] = set()
+        seen_keys: set[tuple[str, str]] = set()
         for split_name in ("train", "valid", "test"):
             for p, c in collect_split(images_dir, split_name):
-                if p in seen:
+                key = (c.lower(), p.name.lower())
+                if key in seen_keys:
                     continue
-                seen.add(p)
+                seen_keys.add(key)
                 items.append((p, c))
     else:
         items = collect_split(images_dir, args.source_split)

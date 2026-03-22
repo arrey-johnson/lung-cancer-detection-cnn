@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 import numpy as np
-from tensorflow import keras
 
 from src import config
 from src.preprocessing import load_image_tensor
 
 
-def load_predictor(model_path: Path | None = None) -> keras.Model:
+def load_predictor(model_path: Path | None = None) -> Any:
+    from tensorflow import keras
+
     path = model_path or config.MODEL_PATH
     if not path.is_file():
         raise FileNotFoundError(f"Model not found: {path}")
@@ -20,7 +22,7 @@ def load_predictor(model_path: Path | None = None) -> keras.Model:
 
 def predict_image(
     image_path: Path,
-    model: keras.Model | None = None,
+    model: Any | None = None,
     model_path: Path | None = None,
 ) -> dict:
     """
@@ -39,7 +41,8 @@ def predict_image(
     m = model or load_predictor(model_path)
     batch = np.expand_dims(x, axis=0)
     prob = float(np.squeeze(m.predict(batch, verbose=0)))
-    label = config.DISPLAY_POSITIVE if prob >= 0.5 else config.DISPLAY_NEGATIVE
+    t = config.cancer_probability_threshold()
+    label = config.DISPLAY_POSITIVE if prob >= t else config.DISPLAY_NEGATIVE
     return {
         "label": label,
         "probability_cancer": prob,

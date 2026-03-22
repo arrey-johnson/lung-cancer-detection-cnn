@@ -1,0 +1,4 @@
+{
+  "cancer_probability_threshold": 0.6,
+  "val_balanced_accuracy_at_threshold": 0.9772727272727273
+}

@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 
 import numpy as np
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import balanced_accuracy_score, classification_report, confusion_matrix
 from tensorflow import keras
 
 from src import config
@@ -55,10 +55,13 @@ def evaluate(
 
     probs = model.predict(x_test, batch_size=config.BATCH_SIZE, verbose=0)
     probs = np.asarray(probs).reshape(-1)
-    y_pred = (probs >= 0.5).astype(np.int32)
+    t = config.cancer_probability_threshold()
+    logger.info("Using cancer_probability_threshold=%.4f for predictions", t)
+    y_pred = (probs >= t).astype(np.int32)
     y_true = y_test.astype(np.int32)
 
     acc = float(np.mean(y_pred == y_true))
+    bal_acc = float(balanced_accuracy_score(y_true, y_pred))
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
     report = classification_report(
         y_true,
@@ -69,12 +72,14 @@ def evaluate(
     )
 
     logger.info("Test accuracy: %.4f", acc)
+    logger.info("Test balanced accuracy: %.4f", bal_acc)
     logger.info("Confusion matrix [rows=true 0,1 / cols=pred 0,1]:\n%s", cm)
     logger.info("Classification report:\n%s", report)
     summarize_overfitting(history_path)
 
     return {
         "test_accuracy": acc,
+        "test_balanced_accuracy": bal_acc,
         "confusion_matrix": cm.tolist(),
         "classification_report": report,
     }

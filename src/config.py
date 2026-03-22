@@ -13,12 +13,17 @@ LABELS_CSV = Path(os.environ.get("LUNG_CT_LABELS_CSV", DATA_DIR / "labels.csv"))
 MODELS_DIR = REPO_ROOT / "models"
 MODEL_PATH = Path(os.environ.get("LUNG_CT_MODEL_PATH", MODELS_DIR / "best_model.keras"))
 HISTORY_PATH = MODELS_DIR / "training_history.json"
+THRESHOLD_JSON_PATH = Path(
+    os.environ.get("LUNG_CT_THRESHOLD_JSON", MODELS_DIR / "cancer_threshold.json")
+)
 
 IMAGE_SIZE = (224, 224)
 BATCH_SIZE = 32
 EPOCHS = 50
 LEARNING_RATE = 1e-3
 RANDOM_SEED = 42
+# AdamW L2-style decay on weights (helps generalization). Set LUNG_CT_WEIGHT_DECAY=0 to disable.
+WEIGHT_DECAY = float(os.environ.get("LUNG_CT_WEIGHT_DECAY", "1e-4") or 0)
 
 # Stratified splits
 TEST_SIZE = 0.2
@@ -36,6 +41,40 @@ POSITIVE_DIR_NAME = "CANCEROUS"
 NEGATIVE_DIR_NAME = "NORMAL"
 # Lung-scan / multi-subtype layout: folder name -> binary label 0 = negative
 NEGATIVE_CLASS_DIR_NAMES = frozenset({"normal"})
+
+
+def use_class_weights() -> bool:
+    """Inverse-frequency weights in training help when 'normal' is under-represented."""
+    v = os.environ.get("LUNG_CT_NO_CLASS_WEIGHT", "").strip().lower()
+    return v not in ("1", "true", "yes", "on")
+
+
+def use_training_augmentation() -> bool:
+    """Random flip / rotation / zoom during training only (layers are identity at inference)."""
+    v = os.environ.get("LUNG_CT_NO_AUGMENTATION", "").strip().lower()
+    return v not in ("1", "true", "yes", "on")
+
+
+def cancer_probability_threshold() -> float:
+    """
+    Scores >= this value are labeled Cancer. Default 0.5, or from cancer_threshold.json
+    written at end of training (tuned on validation for balanced accuracy), unless
+    LUNG_CT_CANCER_THRESHOLD is set.
+    """
+    env = os.environ.get("LUNG_CT_CANCER_THRESHOLD", "").strip()
+    if env:
+        return float(env)
+    p = THRESHOLD_JSON_PATH
+    if p.is_file():
+        import json
+
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+            return float(data["cancer_probability_threshold"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return 0.5
 
 
 def has_split_folder_layout(root: Path) -> bool:
